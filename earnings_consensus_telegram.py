@@ -16,11 +16,48 @@ from decimal import Decimal, ROUND_HALF_UP
 
 import requests
 from market_holidays import load_calendar
+from crawler_schedule import update_my_schedule
+
+try:
+    from google.cloud import firestore
+except Exception:
+    firestore = None
 
 URL = "https://comp.wisereport.co.kr/earnings/e1030001.aspx"
 KST = timezone(timedelta(hours=9))
 MIN_CHANGE = Decimal("1")
 HISTORY_DIR = Path(__file__).resolve().parent / "logs" / "earnings_consensus"
+TASK_NAME = "[earnings_consensus_telegram] 주간 영업이익 컨센서스 텔레그램 전송"
+FIREBASE_KEY_PATH = "stockcalender-13042-firebase-adminsdk-fbsvc-18b1748d9a.json"
+
+
+def init_firestore():
+    """다른 배치와 동일한 Firestore 초기화. 키가 없거나 실패하면 None(기록만 생략)."""
+    if not firestore or not os.path.exists(FIREBASE_KEY_PATH):
+        return None
+    try:
+        os.environ["GOOGLE_APPLICATION_CREDENTIALS"] = FIREBASE_KEY_PATH
+        return firestore.Client(project="stockcalender-13042")
+    except Exception as e:
+        print(f"[earnings] Firestore 초기화 실패(로그/일정 기록 생략): {e}", file=sys.stderr)
+        return None
+
+
+def log_result(db, status, sent, message):
+    """crawler_logs 에 실행 결과 기록(다른 배치와 동일 컬렉션/필드). best-effort."""
+    if db is None:
+        return
+    try:
+        db.collection("crawler_logs").add({
+            "timestamp": firestore.SERVER_TIMESTAMP,
+            "status": status,
+            "task_name": TASK_NAME,
+            "added_count": sent,
+            "skipped_count": 0,
+            "message": message,
+        })
+    except Exception as e:
+        print(f"[earnings] 로그 기록 실패: {e}", file=sys.stderr)
 
 
 def fetch_consensus_html():
@@ -205,6 +242,19 @@ def save_sent_message(message, message_id, sent_at=None):
 
 
 def main():
+    """실행 결과(성공/실패)를 crawler_logs 에 남긴다. 전송일이 아니면 기록하지 않는다."""
+    db = init_firestore()
+    update_my_schedule(db, __file__, display_name=TASK_NAME)
+    try:
+        result = run()
+    except Exception as e:
+        log_result(db, "FAILED", 0, f"주간 컨센서스 전송 실패: {type(e).__name__}: {e}")
+        raise
+    if result:
+        log_result(db, "SUCCESS", result["sent"], result["message"])
+
+
+def run():
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser(description=__doc__)
@@ -217,7 +267,7 @@ def main():
         target = scheduled_run_date(today - timedelta(days=1)) + timedelta(days=1)
         if today != target:
             print(f"[earnings] 오늘은 전송일이 아닙니다. 예정일: {target} 07:00 KST")
-            return
+            return None
     load_dotenv()
     token = os.environ.get("TELEGRAM_BOT_TOKEN")
     chat_id = os.environ.get("TELEGRAM_CHAT_ID")
@@ -238,9 +288,14 @@ def main():
             message_id = send_message(token, chat_id, message)
             path = save_sent_message(message, message_id)
             print(f"[earnings] 전송 기록 저장: {path}")
+    summary = (f"1% 이상 상향 {len(up_rows)}종목 / 1% 이상 하향 {len(down_rows)}종목, "
+               f"메시지 {len(messages)}건 전송 완료")
     print(f"[earnings] 1% 이상 상향 {len(up_rows)}종목 / "
           f"1% 이상 하향 {len(down_rows)}종목, "
           f"{'미리보기 완료' if args.dry_run else '전송 완료'}")
+    if args.dry_run:
+        return None
+    return {"sent": len(messages), "message": summary}
 
 
 if __name__ == "__main__":

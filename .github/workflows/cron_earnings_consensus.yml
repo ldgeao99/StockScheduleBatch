@@ -26,7 +26,10 @@ jobs:
         with:
           python-version: '3.11'
       - name: Install dependencies
-        run: pip install requests "exchange-calendars>=4.12,<5"
+        run: pip install requests "exchange-calendars>=4.12,<5" google-cloud-firestore
+      - name: Decode Firebase Key
+        run: |
+          echo "${{ secrets.FIREBASE_SERVICE_ACCOUNT_KEY }}" | base64 --decode > stockcalender-13042-firebase-adminsdk-fbsvc-18b1748d9a.json
       - name: Verify curl is available
         run: curl --version
       - name: Send operating profit consensus to Telegram
