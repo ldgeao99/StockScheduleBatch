@@ -165,6 +165,7 @@ def run_option_expiry_crawler():
             "skipped_count": skip_count,
             "message": f"한국 선옵만기일 일정 생성 실패 에러 로그: {error_msg}"
         })
+        raise  # 실패를 GitHub Actions에도 알려 텔레그램 실패 알림이 가도록 한다
 
 
 if __name__ == "__main__":

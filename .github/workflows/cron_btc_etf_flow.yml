@@ -33,3 +33,10 @@ jobs:
     - name: Run BTC ETF Flow Crawler
       run: |
         python crawl_btc_etf_flow.py
+
+    - name: 🚨 실패 시 텔레그램 알림
+      if: failure() || cancelled()
+      uses: ./.github/actions/notify-failure
+      with:
+        bot_token: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+        chat_id: ${{ secrets.TELEGRAM_CHAT_ID }}

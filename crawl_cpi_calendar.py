@@ -204,6 +204,7 @@ def run_cpi_crawler():
                 "skipped_count": 0,
                 "message": f"CPI 크롤러 실패 에러 로그: {error_msg}"
             })
+        raise  # 실패를 GitHub Actions에도 알려 텔레그램 실패 알림이 가도록 한다
 
 
 if __name__ == "__main__":

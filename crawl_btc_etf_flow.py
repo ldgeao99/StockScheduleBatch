@@ -178,6 +178,7 @@ def run_btc_etf_flow_crawler():
                 "skipped_count": skipped,
                 "message": f"비트코인 ETF 순매수 크롤러 실패 에러 로그: {error_msg}"
             })
+        raise  # 실패를 GitHub Actions에도 알려 텔레그램 실패 알림이 가도록 한다
 
 
 if __name__ == "__main__":

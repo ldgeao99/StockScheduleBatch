@@ -130,6 +130,7 @@ def run_earnings_crawler():
             "skipped_count": skip_count,
             "message": f"삼성전자·SK하이닉스 잠정실적 발표 일정 생성 실패 에러 로그: {error_msg}"
         })
+        raise  # 실패를 GitHub Actions에도 알려 텔레그램 실패 알림이 가도록 한다
 
 
 if __name__ == "__main__":

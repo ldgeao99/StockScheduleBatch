@@ -123,6 +123,7 @@ def run_trade_data_crawler():
             "skipped_count": skip_count,
             "message": f"수출입데이터 발표 일정 생성 실패 에러 로그: {error_msg}"
         })
+        raise  # 실패를 GitHub Actions에도 알려 텔레그램 실패 알림이 가도록 한다
 
 
 if __name__ == "__main__":

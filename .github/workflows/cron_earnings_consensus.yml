@@ -50,3 +50,10 @@ jobs:
           path: logs/earnings_consensus/
           if-no-files-found: ignore
           retention-days: 90
+
+      - name: 🚨 실패 시 텔레그램 알림
+        if: failure() || cancelled()
+        uses: ./.github/actions/notify-failure
+        with:
+          bot_token: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          chat_id: ${{ secrets.TELEGRAM_CHAT_ID }}
