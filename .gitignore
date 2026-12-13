@@ -6,3 +6,6 @@ delete_from_events.py
 # JetBrains IDE 설정(로컬 전용)
 .idea/
 logs/earnings_consensus/
+
+# 파이썬 캐시
+__pycache__/
