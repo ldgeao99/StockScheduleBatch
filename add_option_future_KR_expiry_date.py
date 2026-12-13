@@ -28,6 +28,14 @@ QUAD_WITCHING_DETAIL = (
     "만기가 되는 대표적인 상품은 '코스피200 선물/옵션', '코스닥150 선물/옵션'"
 )
 
+# 6, 12월 선옵 동시만기일에는 코스피200·코스닥150 정기변경 편입 일정을 함께 등록한다.
+INDEX_REBALANCE_MONTHS = {6, 12}
+INDEX_REBALANCE_EVENT_NAME = "코스피200, 코스닥150 정기변경 종목 편입"
+INDEX_REBALANCE_DETAIL = (
+    "새로 편입되는 종목은 선옵만기일에 투신 수급으로 대량으로 매수가 들어오는게 특징.\n\n"
+    "다음날부터는 변경된 지수가 거래되기 시작함."
+)
+
 OPTION_EXPIRY_EVENT_NAME = "국내 옵션만기일"
 OPTION_EXPIRY_DETAIL = (
     "매월 2번째 목요일\n\n"
@@ -58,6 +66,20 @@ def build_target_months(base_date: datetime):
     return [(this_year, this_month), (next_year, next_month)]
 
 
+def build_month_events(month: int):
+    """해당 월에 등록할 일정 목록: (이벤트명, 세부내용, 조회할 이름 후보, 주의표시)."""
+    if month in QUAD_WITCHING_MONTHS:
+        events = [(QUAD_WITCHING_EVENT_NAME, QUAD_WITCHING_DETAIL,
+                   [QUAD_WITCHING_EVENT_NAME] + QUAD_WITCHING_OLD_NAMES, True)]
+    else:
+        events = [(OPTION_EXPIRY_EVENT_NAME, OPTION_EXPIRY_DETAIL,
+                   [OPTION_EXPIRY_EVENT_NAME] + OPTION_EXPIRY_OLD_NAMES, True)]
+    if month in INDEX_REBALANCE_MONTHS:
+        events.append((INDEX_REBALANCE_EVENT_NAME, INDEX_REBALANCE_DETAIL,
+                       [INDEX_REBALANCE_EVENT_NAME], False))
+    return events
+
+
 def run_option_expiry_crawler():
     now = datetime.now()
 
@@ -76,67 +98,59 @@ def run_option_expiry_crawler():
             day = get_second_thursday(year, month)
             db_date_str = f"{year}-{month:02d}-{day:02d}"
 
-            if month in QUAD_WITCHING_MONTHS:
-                event_name = QUAD_WITCHING_EVENT_NAME
-                detail = QUAD_WITCHING_DETAIL
-                candidate_names = [QUAD_WITCHING_EVENT_NAME] + QUAD_WITCHING_OLD_NAMES
-            else:
-                event_name = OPTION_EXPIRY_EVENT_NAME
-                detail = OPTION_EXPIRY_DETAIL
-                candidate_names = [OPTION_EXPIRY_EVENT_NAME] + OPTION_EXPIRY_OLD_NAMES
+            for event_name, detail, candidate_names, is_caution in build_month_events(month):
+                print(f"📅 대상 일정: {db_date_str} | {event_name}")
 
-            print(f"📅 대상 일정: {db_date_str} | {event_name}")
+                # 신규 이름 + 구 이름, 그리고 신규 카테고리('일반') + 구 카테고리('주의')를 함께 조회.
+                # (Firestore는 쿼리당 'in' 필터 1개만 허용하므로 카테고리는 두 번 나눠 조회)
+                existing_docs = []
+                for cat in (CATEGORY_NAME, LEGACY_CATEGORY_NAME):
+                    docs = events_ref.where(
+                        filter=FieldFilter("date", "==", db_date_str)
+                    ).where(
+                        filter=FieldFilter("category", "==", cat)
+                    ).where(
+                        filter=FieldFilter("eventName", "in", candidate_names)
+                    ).get()
+                    if len(docs) > 0:
+                        existing_docs = docs
+                        break
 
-            # 신규 이름 + 구 이름, 그리고 신규 카테고리('일반') + 구 카테고리('주의')를 함께 조회.
-            # (Firestore는 쿼리당 'in' 필터 1개만 허용하므로 카테고리는 두 번 나눠 조회)
-            existing_docs = []
-            for cat in (CATEGORY_NAME, LEGACY_CATEGORY_NAME):
-                docs = events_ref.where(
-                    filter=FieldFilter("date", "==", db_date_str)
-                ).where(
-                    filter=FieldFilter("category", "==", cat)
-                ).where(
-                    filter=FieldFilter("eventName", "in", candidate_names)
-                ).get()
-                if len(docs) > 0:
-                    existing_docs = docs
-                    break
+                if len(existing_docs) > 0:
+                    doc = existing_docs[0]
+                    existing_data = doc.to_dict()
 
-            if len(existing_docs) > 0:
-                doc = existing_docs[0]
-                existing_data = doc.to_dict()
+                    # 카테고리·이름·세부내용·주의표시가 모두 최신이면 스킵, 아니면 갱신(구 '주의' 카테고리는 '일반'+isCaution으로 이관)
+                    if (existing_data.get("category") == CATEGORY_NAME
+                            and existing_data.get("eventName") == event_name
+                            and existing_data.get("detail") == detail
+                            and existing_data.get("isCaution") is is_caution):
+                        print(f"⏭️  [중복 스킵] 날짜: {db_date_str} | 이미 존재합니다.")
+                        skip_count += 1
+                        continue
 
-                # 카테고리·이름·세부내용·주의표시가 모두 최신이면 스킵, 아니면 갱신(구 '주의' 카테고리는 '일반'+isCaution으로 이관)
-                if (existing_data.get("category") == CATEGORY_NAME
-                        and existing_data.get("eventName") == event_name
-                        and existing_data.get("detail") == detail
-                        and existing_data.get("isCaution") is True):
-                    print(f"⏭️  [중복 스킵] 날짜: {db_date_str} | 이미 존재합니다.")
-                    skip_count += 1
-                    continue
-
-                doc.reference.update({
-                    "category": CATEGORY_NAME,
-                    "eventName": event_name,
-                    "detail": detail,
-                    "isCaution": True,
-                    "url": ""
-                })
-                update_count += 1
-                print(f"🔄  [정보 업데이트] 날짜: {db_date_str} | 카테고리/이름/세부내용/주의표시를 갱신했습니다.")
-            else:
-                payload = {
-                    "date": db_date_str,
-                    "category": CATEGORY_NAME,
-                    "eventName": event_name,
-                    "detail": detail,
-                    "relatedStocks": "",
-                    "url": "",
-                    "isCaution": True
-                }
-                events_ref.add(payload)
-                success_count += 1
-                print(f"✅  [신규 삽입] 날짜: {db_date_str} | 일정을 신규 등록했습니다.")
+                    doc.reference.update({
+                        "category": CATEGORY_NAME,
+                        "eventName": event_name,
+                        "detail": detail,
+                        "isCaution": is_caution,
+                        "url": ""
+                    })
+                    update_count += 1
+                    print(f"🔄  [정보 업데이트] 날짜: {db_date_str} | 카테고리/이름/세부내용/주의표시를 갱신했습니다.")
+                else:
+                    payload = {
+                        "date": db_date_str,
+                        "category": CATEGORY_NAME,
+                        "eventName": event_name,
+                        "detail": detail,
+                        "relatedStocks": "",
+                        "url": "",
+                        "isCaution": is_caution
+                    }
+                    events_ref.add(payload)
+                    success_count += 1
+                    print(f"✅  [신규 삽입] 날짜: {db_date_str} | 일정을 신규 등록했습니다.")
 
         log_payload = {
             "timestamp": firestore.SERVER_TIMESTAMP,
