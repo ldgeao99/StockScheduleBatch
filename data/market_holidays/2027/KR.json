@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "market": "KR",
+  "country": "한국",
+  "year": 2027,
+  "source": "https://kr.investing.com/holiday-calendar/",
+  "updated_at": "2027-01-01T05:10:59.279774+00:00",
+  "complete_year": false,
+  "holidays": [
+    {
+      "date": "2027-01-01",
+      "reason": "새해",
+      "exchange": "서울 증권 거래소"
+    },
+    {
+      "date": "2027-01-01",
+      "reason": "새해",
+      "exchange": "코스닥"
+    }
+  ]
+}

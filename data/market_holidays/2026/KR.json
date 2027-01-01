@@ -4,7 +4,7 @@
   "country": "한국",
   "year": 2026,
   "source": "https://kr.investing.com/holiday-calendar/",
-  "updated_at": "2026-11-01T04:03:27.012776+00:00",
+  "updated_at": "2027-01-01T05:10:59.279403+00:00",
   "complete_year": false,
   "holidays": [
     {
@@ -15,6 +15,16 @@
     {
       "date": "2026-12-25",
       "reason": "크리스마스",
+      "exchange": "코스닥"
+    },
+    {
+      "date": "2026-12-31",
+      "reason": "연말 휴장일",
+      "exchange": "서울 증권 거래소"
+    },
+    {
+      "date": "2026-12-31",
+      "reason": "연말 휴장일",
       "exchange": "코스닥"
     }
   ]

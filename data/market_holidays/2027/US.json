@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "market": "US",
+  "country": "미국",
+  "year": 2027,
+  "source": "https://kr.investing.com/holiday-calendar/",
+  "updated_at": "2027-01-01T05:10:59.279882+00:00",
+  "complete_year": false,
+  "holidays": [
+    {
+      "date": "2027-01-01",
+      "reason": "새해",
+      "exchange": "뉴욕 증권 거래소"
+    },
+    {
+      "date": "2027-01-18",
+      "reason": "마틴루터킹 쥬니어 추모일",
+      "exchange": "뉴욕 증권 거래소"
+    }
+  ]
+}
